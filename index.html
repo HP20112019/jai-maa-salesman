@@ -100,6 +100,18 @@ dl.tot .grand dt,dl.tot .grand dd{color:var(--fg);font-family:var(--font-head);f
 #toast{position:fixed;left:50%;bottom:calc(16px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:.9rem;max-width:calc(100vw - 32px);opacity:0;pointer-events:none;transition:opacity .15s;z-index:20}
 #toast.show{opacity:1}
 @media (prefers-reduced-motion:reduce){#toast{transition:none}}
+/* Premium navy-and-gold polish */
+body{background-image:radial-gradient(ellipse at 12% 0%,color-mix(in srgb,var(--accent) 7%,transparent),transparent 34rem)}
+.brand{background:linear-gradient(115deg,var(--accent),color-mix(in srgb,var(--accent) 82%,#0b1727));border-bottom:3px solid var(--brand);box-shadow:0 8px 28px #10243a18}
+.brand .logo{box-shadow:0 3px 12px #0002}
+.card,.ordercard,.panel{border-radius:16px;box-shadow:0 5px 18px #14243a0a;transition:box-shadow .18s ease,transform .18s ease}
+.card:hover,.ordercard:hover{box-shadow:0 9px 25px #14243a14}
+.btn,.button,button{border-radius:11px;transition:transform .15s ease,box-shadow .15s ease,background .15s ease}
+.btn:hover,button:hover{transform:translateY(-1px);box-shadow:0 4px 12px #14243a16}
+input,select,textarea{border-radius:10px;transition:border-color .15s ease,box-shadow .15s ease}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--info);box-shadow:0 0 0 3px color-mix(in srgb,var(--info) 18%,transparent)}
+@media(prefers-reduced-motion:reduce){.card,.btn,button{transition:none}}
+
 </style>
 </head>
 <body>
