@@ -281,7 +281,7 @@ function formView(){
   h+='<div class="card stack"><h2>Items</h2>';
   f.items.forEach(function(it,i){
     var selectedProduct=state.products.filter(function(p){return String(p.name).toLowerCase()===String(it.name).toLowerCase();})[0];
-    h+='<div class="itemrow"><div class="field"><span>Product</span><select id="i'+i+'-name" data-ii="'+i+'" data-if="name" required><option value="">Choose a product</option>'+state.products.map(function(p){return '<option value="'+esc(p.name)+'"'+(it.name===p.name?' selected':'')+'>'+esc(p.name)+'</option>';}).join('')+'</select></div>'+
+    h+='<div class="itemrow"><div class="field"><span>Product</span><select id="i'+i+'-name" data-ii="'+i+'" data-if="name" required><option value="">Choose a product</option>'+state.products.map(function(p){var available=Number(p.stock||0)>0;return '<option value="'+esc(p.name)+'"'+(it.name===p.name?' selected':'')+(available?'':' disabled')+'>'+esc(p.name)+(available?' · Stock '+esc(p.stock):' · OUT OF STOCK')+'</option>';}).join('')+'</select></div>'+
       '<div class="line"><div class="field"><span>Qty</span><input type="number" id="i'+i+'-qty" data-ii="'+i+'" data-if="qty" inputmode="decimal" min="0" max="'+esc(selectedProduct?selectedProduct.stock:0)+'" step="any" value="'+esc(it.qty)+'"></div>'+
       '<div class="field"><span>Unit</span><input type="text" id="i'+i+'-unit" data-ii="'+i+'" data-if="unit" readonly value="'+esc(it.unit)+'"></div>'+
       '<div class="field"><span>Rate (₹)</span><input type="number" id="i'+i+'-rate" data-ii="'+i+'" data-if="rate" inputmode="decimal" min="0" step="any" readonly value="'+esc(it.rate)+'"></div></div>'+
