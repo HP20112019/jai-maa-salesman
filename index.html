@@ -229,7 +229,7 @@ async function boot(){
 function resetSession(){unsubscribe();state.status='login';state.profile=null;state.orders=[];state.events=[];state.openId=null;state.view='home';state.form={};state.panel=null;}
 
 /* ---------- views ---------- */
-function brandBar(sub,right){return '<header class="brand"><div class="logo" aria-hidden="true">JM</div><div class="bn"><div class="name">Jai Maa Enterprises</div><div class="sub">'+esc(sub)+'</div></div>'+(right||'')+'</header><nav class="workspace" aria-label="Jai Maa workspaces"><a href="https://hp20112019.github.io/jai-maa-office/">Office</a><a href="https://hp20112019.github.io/jai-maa-office/operations.html">Operations</a><a href="./" aria-current="page">Salesman</a><a href="https://hp20112019.github.io/jai-maa-customer/">Shop</a></nav>';}
+function brandBar(sub,right){return '<header class="brand"><div class="logo" aria-hidden="true">JM</div><div class="bn"><div class="name">Jai Maa Enterprises</div><div class="sub">'+esc(sub)+'</div></div>'+(right||'')+'</header><nav class="workspace" aria-label="Jai Maa workspaces"><a href="./" aria-current="page">Salesman</a></nav>';}
 function centerView(title,msg,btn){return '<div class="login"><div class="brandbig"><div class="logo big" aria-hidden="true">JM</div><h1>Jai Maa Enterprises</h1></div><div class="card stack"><h2>'+esc(title)+'</h2><p class="sub" style="margin:0">'+esc(msg)+'</p>'+(btn||'')+'</div></div>';}
 function loginView(){
   return '<div class="login"><div class="brandbig"><div class="logo big" aria-hidden="true">JM</div><h1>Jai Maa Enterprises</h1><div class="sub">Salesman</div></div>'+
