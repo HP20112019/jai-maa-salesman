@@ -128,7 +128,7 @@ var BOX_KEY='jm-outbox-v1',FORM_KEY='jm-form-v1',CACHE_KEY='jm-orders-cache-v1';
 var STATUS={sent:'Sent to office',negotiation:'Price request sent',replied:'Office replied',confirmed:'Confirmed',dispatched:'Dispatched',cancelled:'Cancelled'};
 var ERR={invalid_state:'This order has already changed. The list has been refreshed.',order_not_found:'Order not found.',not_allowed:'This login cannot do that.',amount_required:'Enter the amount.',
   delivery_date_required:'Choose the delivery date.',customer_required:'Enter the customer name.',bad_item:'Check the items: each needs a name, a quantity above 0 and a rate.',no_items:'Add at least one item.',bad_action:'This action is not available.'};
-var state={status:'boot',profile:null,orders:[],products:[],customers:[],events:[],view:'home',openId:null,filter:'all',q:'',form:{},panel:null,confirm:null,busy:false,err:'',loadErr:'',box:[],order:blankOrder(),offline:false};
+var state={status:'boot',profile:null,orders:[],products:[],customers:[],events:[],view:'home',openId:null,filter:'all',q:'',customerQ:'',productQ:{},form:{},panel:null,confirm:null,busy:false,err:'',loadErr:'',box:[],order:blankOrder(),offline:false};
 var app=document.getElementById('app');
 
 /* ---------- helpers ---------- */
@@ -147,6 +147,8 @@ function uuid(){if(window.crypto&&crypto.randomUUID)return crypto.randomUUID();r
 function find(list,id){for(var i=0;i<list.length;i++){if(list[i].id===id)return list[i];}return null;}
 function lineAmt(it){return (parseFloat(it.qty)||0)*(parseFloat(it.rate)||0);}
 function subtotalOf(items){return items.reduce(function(s,it){return s+lineAmt(it);},0);}
+function productCode(p){return String(p.item_code||p.product_code||p.code||p.sku||p.id||'');}
+function productMatches(p,q){q=String(q||'').trim().toLowerCase();return !q||String(p.name||'').toLowerCase().indexOf(q)>=0||productCode(p).toLowerCase().indexOf(q)>=0;}
 function blankOrder(){return {customerId:'',customer:'',phone:'',place:'',discount:'',delivery:'',notes:'',items:[{productId:'',name:'',qty:'',unit:'',rate:''}]};}
 function effTotal(o){if(o.final_total!=null)return Number(o.final_total);if(o.status==='replied'&&o.agreed_total!=null)return Number(o.agreed_total);return Number(o.total);}
 function pill(s){return '<span class="pill s-'+s+'">'+esc(STATUS[s]||s)+'</span>';}
@@ -285,15 +287,22 @@ function homeView(){
 function formView(){
   var f=state.order,sub=subtotalOf(f.items),d=Math.min(Math.max(parseFloat(f.discount)||0,0),sub);
   var h='<div class="top"><button class="btn" data-action="back">← Back</button><button class="btn btn-small" data-action="clear-form">Clear form</button></div><h1>New order</h1>';
-  h+='<div class="card stack"><div class="field"><span>Customer / shop (Office list)</span><select id="o-customer" data-ord="customerId" required><option value="">Choose a registered shop</option>'+state.customers.map(function(c){return '<option value="'+esc(c.id)+'"'+(f.customerId===c.id?' selected':'')+'>'+esc(c.name)+'</option>';}).join('')+'</select></div>'+
-    (!state.customers.length?'<p class="hint">No active customers. Add the customer list in the Office app.</p>':'')+
+  var cq=state.customerQ.trim().toLowerCase(),customerResults=state.customers.filter(function(c){return !cq||String(c.name||'').toLowerCase().indexOf(cq)>=0||String(c.phone||'').toLowerCase().indexOf(cq)>=0||String(c.address||'').toLowerCase().indexOf(cq)>=0;}).slice(0,10);
+  h+='<div class="card stack"><div class="field"><span>Search customer by name, phone or address</span><input type="text" id="customer-search" data-customer-search="1" placeholder="Search customer / shop..." autocomplete="off" value="'+esc(state.customerQ)+'"></div>'+
+    (state.customerQ?customerResults.map(function(c){return '<button type="button" class="order" data-action="choose-customer" data-id="'+esc(c.id)+'"><span><span class="nm">'+esc(c.name)+'</span><span class="meta">'+esc(c.phone||'')+' · '+esc(c.address||'')+'</span></span><span class="pill s-sent">Select</span></button>';}).join(''):'')+
+    '<button class="btn" type="button" data-action="toggle-new-customer">'+(state.panel==='new-customer'?'Close new customer form':'+ Add new customer')+'</button>'+
+    (state.panel==='new-customer'?'<form class="card stack" data-form="new-customer"><h2>New customer</h2><div class="field"><span>Customer / shop name *</span><input type="text" id="nc-name" data-bind="nc-name" required maxlength="120" value="'+esc(fv('nc-name'))+'"></div><div class="row2"><div class="field"><span>Mobile number</span><input type="tel" id="nc-phone" data-bind="nc-phone" maxlength="20" value="'+esc(fv('nc-phone'))+'"></div><div class="field"><span>Customer type</span><select id="nc-type" data-bind="nc-type"><option value="Retail"'+(fv('nc-type','Retail')==='Retail'?' selected':'')+'>Retail</option><option value="Wholesale"'+(fv('nc-type','Retail')==='Wholesale'?' selected':'')+'>Wholesale</option></select></div></div><div class="field"><span>Address / area</span><textarea id="nc-address" data-bind="nc-address" maxlength="300">'+esc(fv('nc-address'))+'</textarea></div><button class="btn btn-primary" type="submit"'+(state.busy?' disabled':'')+'>'+(state.busy?'Saving…':'Save customer and continue order')+'</button><p class="hint">Customer is added to the shared Office customer list.</p></form>':'')+
+    (f.customerId?'<div class="note">Selected: '+esc(f.customer)+' · '+esc(f.phone)+' · '+esc(f.place)+'</div>':'<p class="hint">Choose an existing customer or add a new one above.</p>')+
     '<div class="field"><span>Customer name</span><input type="text" id="o-cust" data-ord="customer" readonly value="'+esc(f.customer)+'"></div>'+
     '<div class="row2"><div class="field"><span>Phone</span><input type="tel" id="o-phone" data-ord="phone" readonly value="'+esc(f.phone)+'"></div><div class="field"><span>Address / area</span><input type="text" id="o-place" data-ord="place" readonly value="'+esc(f.place)+'"></div></div>'+
     '<div class="field"><span>Delivery date</span><input type="date" id="o-deliv" data-ord="delivery" min="'+todayStr()+'" value="'+esc(f.delivery)+'"></div></div>';
   h+='<div class="card stack"><h2>Items</h2>';
   f.items.forEach(function(it,i){
-    var selectedProduct=state.products.filter(function(p){return it.productId?String(p.id)===String(it.productId):(String(p.name).toLowerCase()===String(it.name).toLowerCase()&&String(p.unit||'')===String(it.unit||''));})[0];
-    h+='<div class="itemrow"><div class="field"><span>Product</span><select id="i'+i+'-product" data-ii="'+i+'" data-if="productId" required><option value="">Choose a product</option>'+state.products.map(function(p){var available=Number(p.stock||0)>0;return '<option value="'+esc(p.id)+'"'+(String(it.productId||'')===String(p.id)||( !it.productId&&it.name===p.name&&String(it.unit||'')===String(p.unit||''))?' selected':'')+(available?'':' disabled')+'>'+esc(p.name)+(p.unit?' · '+esc(p.unit):'')+(available?' · Stock '+esc(p.stock):' · OUT OF STOCK')+'</option>';}).join('')+'</select></div>'+
+    var selectedProduct=state.products.filter(function(p){return String(p.id)===String(it.productId);})[0];
+    var pq=state.productQ[i]||'';
+    h+='<div class="itemrow"><div class="field"><span>Search item by name or product ID</span><input type="text" id="i'+i+'-search" data-product-search="'+i+'" placeholder="Type item name or code..." autocomplete="off" value="'+esc(pq)+'"><input type="hidden" id="i'+i+'-product" data-ii="'+i+'" data-if="productId" value="'+esc(it.productId||'')+'"></div>'+
+      (String(pq).trim()?state.products.filter(function(p){return productMatches(p,pq);}).slice(0,8).map(function(p){var available=Number(p.stock||0)>0;return '<button type="button" class="order" data-action="choose-product" data-i="'+i+'" data-id="'+esc(p.id)+'"'+(available?'':' disabled')+'><span><span class="nm">'+esc(p.name)+'</span><span class="meta">ID '+esc(productCode(p))+' · Stock '+esc(p.stock||0)+' '+esc(p.unit||'')+'</span></span><span class="amt">'+money(p.rate)+'</span></button>';}).join(''):'')+
+      (selectedProduct?'<p class="hint">Selected: '+esc(selectedProduct.name)+' · '+esc(selectedProduct.unit||'')+'</p>':'<p class="hint">Choose an item from the search results.</p>')+
       '<div class="line"><div class="field"><span>Qty</span><input type="number" id="i'+i+'-qty" data-ii="'+i+'" data-if="qty" inputmode="decimal" min="0" max="'+esc(selectedProduct?selectedProduct.stock:0)+'" step="any" value="'+esc(it.qty)+'"></div>'+
       '<div class="field"><span>Unit</span><input type="text" id="i'+i+'-unit" data-ii="'+i+'" data-if="unit" readonly value="'+esc(it.unit)+'"></div>'+
       '<div class="field"><span>Rate (₹)</span><input type="number" id="i'+i+'-rate" data-ii="'+i+'" data-if="rate" inputmode="decimal" min="0" step="any" readonly value="'+esc(it.rate)+'"></div></div>'+
@@ -429,10 +438,13 @@ app.addEventListener('click',function(ev){
   else if(a==='filter'){state.filter=b.getAttribute('data-f');render();}
   else if(a==='open'){state.openId=b.getAttribute('data-id');state.events=[];state.panel=null;state.form={};render();window.scrollTo(0,0);loadEvents().then(render);}
   else if(a==='back'){go({view:'home',openId:null,events:[]});}
-  else if(a==='new-order'){state.order=lsGet(FORM_KEY,null)||blankOrder();go({view:'form',openId:null});}
+  else if(a==='new-order'){state.order=lsGet(FORM_KEY,null)||blankOrder();state.customerQ='';state.productQ={};go({view:'form',openId:null});}
   else if(a==='clear-form'){state.order=blankOrder();lsDel(FORM_KEY);render();}
-  else if(a==='add-item'){state.order.items.push({productId:'',name:'',qty:'',unit:'',rate:''});saveForm();render();}
+  else if(a==='add-item'){state.order.items.push({productId:'',name:'',qty:'',unit:'',rate:''});state.productQ[state.order.items.length-1]='';saveForm();render();}
   else if(a==='rm-item'){state.order.items.splice(+b.getAttribute('data-i'),1);saveForm();render();}
+  else if(a==='choose-customer'){var cst=find(state.customers,b.getAttribute('data-id'));if(cst){state.order.customerId=cst.id;state.order.customer=cst.name||'';state.order.phone=cst.phone||'';state.order.place=cst.address||'';state.customerQ='';saveForm();render();}}
+  else if(a==='toggle-new-customer'){state.panel=state.panel==='new-customer'?null:'new-customer';state.form={};render();}
+  else if(a==='choose-product'){var ix=+b.getAttribute('data-i'),pid=b.getAttribute('data-id'),prod=find(state.products,pid),it=state.order.items[ix];if(prod&&it){it.productId=prod.id;it.name=prod.name;it.unit=prod.unit||'';it.rate=prod.rate==null?'':String(prod.rate);it.qty='';state.productQ[ix]='';saveForm();render();}}
   else if(a==='send-order'){sendOrder();}
   else if(a==='drop-box'){state.box.splice(+b.getAttribute('data-i'),1);saveBox();render();}
   else if(a==='toggle-nego'){state.panel=state.panel==='nego'?null:'nego';state.form={};render();}
@@ -442,6 +454,8 @@ app.addEventListener('click',function(ev){
 app.addEventListener('input',function(ev){
   var t=ev.target;
   if(t.hasAttribute('data-bind')){state.form[t.getAttribute('data-bind')]=t.value;if(t.id==='q'){state.q=t.value;render();}}
+  else if(t.hasAttribute('data-customer-search')){state.customerQ=t.value;render();}
+  else if(t.hasAttribute('data-product-search')){var pi=+t.getAttribute('data-product-search');state.productQ[pi]=t.value;render();}
   else if(t.hasAttribute('data-ord')){state.order[t.getAttribute('data-ord')]=t.value;saveForm();updateTotals();}
   else if(t.hasAttribute('data-ii')){
     var i=+t.getAttribute('data-ii'),it=state.order.items[i];if(!it)return;it[t.getAttribute('data-if')]=t.value;saveForm();
@@ -469,6 +483,12 @@ app.addEventListener('submit',async function(ev){
     state.busy=false;
     if(r.error||!r.data||!r.data.session){state.err=/invalid/i.test((r.error&&r.error.message)||'')?'Email or password is incorrect.':'Could not sign in. Check the internet connection and try again.';render();return;}
     state.form={};await enter(r.data.session);
+  }else if(f==='new-customer'){
+    var cname=fv('nc-name').trim(),cphone=fv('nc-phone').trim(),caddress=fv('nc-address').trim(),ctype=fv('nc-type','Retail');if(!cname){toast('Enter the customer or shop name.');return;}if(state.busy)return;state.busy=true;render();
+    var cr=await sb.rpc('create_salesman_customer',{p_name:cname,p_phone:cphone,p_address:caddress,p_customer_type:ctype});state.busy=false;
+    if(cr.error){toast(/duplicate_customer_phone/i.test(cr.error.message||'')?'A customer with this mobile number already exists. Search and select that customer.':errText(cr.error));render();return;}
+    var created=cr.data;if(Array.isArray(created))created=created[0];if(!created||!created.id){toast('Customer was not returned. Refresh the customer list and try again.');render();return;}
+    if(!state.customers.some(function(x){return String(x.id)===String(created.id);}))state.customers.push(created);state.form={};state.panel=null;state.order.customerId=created.id;state.order.customer=created.name||'';state.order.phone=created.phone||'';state.order.place=created.address||'';saveForm();render();toast('Customer saved. Add items to the order.');
   }else if(f==='nego'&&o){
     var amt=parseFloat(fv('neg-amt'));if(!isFinite(amt)||amt<0){toast('Enter the total the customer wants.');return;}
     act(o,'negotiate',{p_amount:amt,p_text:fv('neg-text').trim()},'Request sent to office');
