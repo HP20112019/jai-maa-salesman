@@ -9,6 +9,12 @@ begin
   end if;
 end $$;
 
+
+drop policy if exists "customers_salesman_insert" on public.customers;
+create policy "customers_salesman_insert" on public.customers
+for insert to authenticated
+with check (exists (select 1 from public.profiles p where p.id=auth.uid() and p.active=true and p.role='salesman'));
+
 create or replace function public.create_salesman_customer(
   p_name text,
   p_phone text default '',
@@ -17,7 +23,7 @@ create or replace function public.create_salesman_customer(
 )
 returns public.customers
 language plpgsql
-security definer
+security invoker
 set search_path = public
 as $$
 declare
