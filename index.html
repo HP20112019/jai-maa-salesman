@@ -149,7 +149,7 @@ function lineAmt(it){return (parseFloat(it.qty)||0)*(parseFloat(it.rate)||0);}
 function subtotalOf(items){return items.reduce(function(s,it){return s+lineAmt(it);},0);}
 function productCode(p){return String(p.item_code||p.product_code||p.code||p.sku||p.id||'');}
 function productMatches(p,q){q=String(q||'').trim().toLowerCase();return !q||String(p.name||'').toLowerCase().indexOf(q)>=0||productCode(p).toLowerCase().indexOf(q)>=0;}
-function blankOrder(){return {customerId:'',customer:'',phone:'',place:'',discount:'',delivery:'',notes:'',items:[{productId:'',name:'',qty:'',unit:'',rate:''}]};}
+function blankOrder(){return {customerId:'',customer:'',phone:'',place:'',discount:'',delivery:'',paymentMethod:'',notes:'',items:[{productId:'',name:'',qty:'',unit:'',rate:''}]};}
 function effTotal(o){if(o.final_total!=null)return Number(o.final_total);if(o.status==='replied'&&o.agreed_total!=null)return Number(o.agreed_total);return Number(o.total);}
 function pill(s){return '<span class="pill s-'+s+'">'+esc(STATUS[s]||s)+'</span>';}
 function dueHtml(o){
@@ -295,7 +295,8 @@ function formView(){
     (f.customerId?'<div class="note">Selected: '+esc(f.customer)+' · '+esc(f.phone)+' · '+esc(f.place)+'</div>':'<p class="hint">Choose an existing customer or add a new one above.</p>')+
     '<div class="field"><span>Customer name</span><input type="text" id="o-cust" data-ord="customer" readonly value="'+esc(f.customer)+'"></div>'+
     '<div class="row2"><div class="field"><span>Phone</span><input type="tel" id="o-phone" data-ord="phone" readonly value="'+esc(f.phone)+'"></div><div class="field"><span>Address / area</span><input type="text" id="o-place" data-ord="place" readonly value="'+esc(f.place)+'"></div></div>'+
-    '<div class="field"><span>Delivery date</span><input type="date" id="o-deliv" data-ord="delivery" min="'+todayStr()+'" value="'+esc(f.delivery)+'"></div></div>';
+    '<div class="field"><span>Delivery date</span><input type="date" id="o-deliv" data-ord="delivery" min="'+todayStr()+'" value="'+esc(f.delivery)+'"></div>'+
+    '<div class="field"><span>Payment option *</span><select id="o-payment" data-ord="paymentMethod" required><option value=""'+(!f.paymentMethod?' selected':'')+'>Choose payment option</option><option value="cod"'+(f.paymentMethod==='cod'?' selected':'')+'>Cash on Delivery</option><option value="pay_later"'+(f.paymentMethod==='pay_later'?' selected':'')+'>Pay Later</option><option value="qr"'+(f.paymentMethod==='qr'?' selected':'')+'>Online Payment</option></select><p class="hint">Select how the customer will pay for this order.</p></div></div>';
   h+='<div class="card stack"><h2>Items</h2>';
   f.items.forEach(function(it,i){
     var selectedProduct=state.products.filter(function(p){return String(p.id)===String(it.productId);})[0];
@@ -386,6 +387,7 @@ function buildArgs(){
   var f=state.order,customer=find(state.customers,f.customerId),name=customer?customer.name.trim():'';
   if(!customer){toast('Choose a registered customer from the Office list.');return null;}
   if(!f.delivery){toast('Choose the delivery date.');return null;}
+  if(['cod','pay_later','qr'].indexOf(f.paymentMethod)<0){toast('Choose a payment option.');return null;}
   var items=[];
   for(var i=0;i<f.items.length;i++){
     var it=f.items[i];if(!it.name.trim()&&!it.qty&&!it.rate)continue;
@@ -401,7 +403,7 @@ function buildArgs(){
   var totals={};items.forEach(function(it){var key=String(it.product_id);totals[key]=(totals[key]||0)+Number(it.qty);});
   for(var productId in totals){var p0=state.products.filter(function(p){return String(p.id)===productId;})[0];if(p0&&totals[productId]>Number(p0.stock||0)){toast('Order quantity exceeds stock for '+p0.name+'.');return null;}}
   var sub=subtotalOf(items);
-  return {p_client_id:uuid(),p_customer_name:name,p_customer_phone:customer.phone||'',p_customer_place:customer.address||'',p_items:items,p_discount:Math.min(Math.max(parseFloat(f.discount)||0,0),sub),p_notes:f.notes.trim(),p_delivery_date:f.delivery};
+  return {p_client_id:uuid(),p_customer_name:name,p_customer_phone:customer.phone||'',p_customer_place:customer.address||'',p_items:items,p_discount:Math.min(Math.max(parseFloat(f.discount)||0,0),sub),p_notes:f.notes.trim(),p_delivery_date:f.delivery,p_payment_method:f.paymentMethod};
 }
 async function sendOrder(){
   if(state.busy)return;var args=buildArgs();if(!args)return;
